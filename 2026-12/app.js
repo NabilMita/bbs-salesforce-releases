@@ -91,10 +91,10 @@ const day = s => new Date(s + "T00:00"), fmt = d => d.toLocaleDateString("en-GB"
 const todo = () => D.checks.filter((_, i) => ticked.includes(i)).flatMap(c => c.todo).sort((a, b) => a.when < b.when ? -1 : 1);
 const left = t => { const n = Math.ceil((day(t.when) - new Date()) / 864e5); return t.label ? "" : n > 1 ? `in ${n} days` : n === 1 ? "tomorrow" : n === 0 ? "today" : "already live"; };
 function check() {
-  view.innerHTML = `<div class="page"><header><h1 tabindex="-1">Tick what is true for you</h1>${ib("home", "close", "Close")}</header><div class="check"><div class="qs">${D.checks.map((c, i) => `<button data-tick="${i}" aria-pressed="${ticked.includes(i)}"><i>${ic("tick")}</i><span>${esc(c.q)}<small>${esc(c.s)}</small></span></button>`).join("")}</div><div class="out" aria-live="polite"></div></div></div>`; out();
+  view.innerHTML = `<div class="page"><header><h1 tabindex="-1">Tick what is true for you</h1>${ib("home", "close", "Close")}</header><div class="check"><div class="qs">${D.checks.map((c, i) => `<button data-tick="${i}" aria-pressed="${ticked.includes(i)}"><i>${ic("tick")}</i><span>${esc(c.q)}<small>${esc(c.s)}</small></span></button>`).join("")}</div><button class="btn main jump" data-act="jump" hidden></button><div class="out" aria-live="polite"></div></div></div>`; out();
 }
 function out() {
-  const l = todo(); $(".out").innerHTML = l.length ? `<h2>${l.length} thing${l.length > 1 ? "s" : ""} to do, soonest first</h2><ol>${l.map(t => { const n = (day(t.when) - new Date()) / 864e5; return `<li class="${n > 70 ? "later" : ""}"><b>${esc(t.label || fmt(day(t.when)))}<small>${left(t)}</small></b><div><strong>${esc(t.t)}</strong><p>${esc(t.do)}</p></div></li>`; }).join("")}</ol><div class="row2"><button class="btn" data-act="copylist">Copy the list</button><button class="btn" data-act="ics">Add to my calendar</button></div>` : `<h2>Your list</h2><p class="empty">Nothing yet. Tick a line and see what stops, when, and what to do.</p>`;
+  const l = todo(), j = $(".jump"); j.hidden = !l.length; j.textContent = `See my list: ${l.length}`; $(".out").innerHTML = l.length ? `<h2>${l.length} thing${l.length > 1 ? "s" : ""} to do, soonest first</h2><ol>${l.map(t => { const n = (day(t.when) - new Date()) / 864e5; return `<li class="${n > 70 ? "later" : ""}"><b>${esc(t.label || fmt(day(t.when)))}<small>${left(t)}</small></b><div><strong>${esc(t.t)}</strong><p>${esc(t.do)}</p></div></li>`; }).join("")}</ol><div class="row2"><button class="btn" data-act="copylist">Copy the list</button><button class="btn" data-act="ics">Add to my calendar</button></div>` : `<h2>Your list</h2><p class="empty">Nothing yet. Tick a line and see what stops, when, and what to do.</p>`;
 }
 function ics() {
   const l = todo().filter(t => !t.label), z = s => s.replace(/-/g, ""), e = s => s.replace(/([,;\\])/g, "\\$1"), nx = s => { const d = new Date(s + "T12:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); }; if (!l.length) return toast("No exact dates in this list");
@@ -107,7 +107,7 @@ function highlights() {
   const T = D.top, it = i => byId[i], lead = it(T.lead);
   view.innerHTML = `<div class="page hl"><header><h1 tabindex="-1">Highlights</h1>${ib("home", "close", "Close")}</header><div class="news">
   <section class="lead"><button data-go="top/${lead.id}"><div class="pic">${pic(lead)}</div><div class="cap"><div class="tags">${tags(lead)}</div><h2>${lead.t}</h2><p>${lead.d}</p></div></button>
-  <div class="also">${T.also.map(it).map(x => `<button data-go="top/${x.id}"><b>${x.type === "lim" ? `${x.bt} → ${x.at}` : x.t}</b><small>${x.type === "lim" ? x.t : x.d}</small></button>`).join("")}</div></section>
+  <div class="also">${T.also.map(it).map(x => `<button data-go="top/${x.id}"><b>${x.type === "lim" ? `${x.bt} → ${x.at}` : x.t}</b><small>${x.type === "lim" ? x.t : x.d}${x.beta ? ", beta" : ""}</small></button>`).join("")}</div></section>
   ${T.cards.map(it).map(x => `<button class="story" data-go="top/${x.id}" style="--c:${D.products[x.p].c}"><div class="pic">${pic(x)}</div><div class="cap"><span>${esc(D.products[x.p].name)}${x.beta ? ", beta" : ""}</span><h3>${x.t}</h3><p>${x.d}</p></div></button>`).join("")}</div>
   <button class="dates" data-go="check" aria-label="Dates not to miss. Open the checklist">${T.dates.map(([w, t]) => `<span><b>${fmt(day(w))}</b>${esc(t)}<small>${left({ when: w })}</small></span>`).join("")}</button></div>`;
 }
@@ -127,7 +127,7 @@ document.addEventListener("click", e => {
   if (b.dataset.go !== undefined) return go(b.dataset.go, P && b.closest(".kinds"));
   if (b.dataset.tick) { const i = +b.dataset.tick; ticked = ticked.includes(i) ? ticked.filter(x => x !== i) : [...ticked, i]; mem.set("ticked", ticked); b.setAttribute("aria-pressed", ticked.includes(i)); return out(); }
   const it = P && P.list[P.n];
-  ({ home: () => go(P ? base : ""), pause: () => pause(), prev: () => step(-1), next: () => step(1), copylist: () => copy(todo().map(t => `${t.label || fmt(day(t.when))}: ${t.t}. ${t.do}`).join("\n")), ics,
+  ({ home: () => go(P ? base : ""), jump: () => $(".out").scrollIntoView({ behavior: calm ? "auto" : "smooth" }), pause: () => pause(), prev: () => step(-1), next: () => step(1), copylist: () => copy(todo().map(t => `${t.label || fmt(day(t.when))}: ${t.t}. ${t.do}`).join("\n")), ics,
     copysaved: () => copy(saved.map(i => byId[i]).map(i => `${D.products[i.p].name}: ${strip(i.type === "swap" ? `${i.before} -> ${i.after}` : i.t + (i.d ? ". " + i.d : ""))}`).join("\n")),
     star: () => { saved = saved.includes(it.id) ? saved.filter(x => x !== it.id) : [...saved, it.id]; mem.set("saved", saved); b.setAttribute("aria-pressed", saved.includes(it.id)); $("span", b).textContent = saved.includes(it.id) ? "Saved" : "Save"; },
     zoom: () => { const z = $("#zoom"); $("img", z).src = it.img; $("img", z).alt = strip(it.t); z.showModal(); }, unzoom: () => $("#zoom").close() })[b.dataset.act]?.();
