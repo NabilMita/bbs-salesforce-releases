@@ -5,7 +5,7 @@ const strip = h => { const d = document.createElement("div"); d.innerHTML = h ||
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem("bbs-" + D.month + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("bbs-" + D.month + k, JSON.stringify(v)); } catch { } } };
 let saved = mem.get("saved", []).filter(i => byId[i]), ticked = mem.get("ticked", []);
-const IC = { play: '<path class="f" d="M8 5.500l11 6.500-11 6.500z"/>', pause: '<path d="M8 6v12M16 6v12" stroke-width="3.600"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', zoom: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', star: '<path d="M12 3.500l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 17l-5.300 3 1.100-6L3.400 9.800l6-.8z"/>', tick: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', again: '<path d="M5 12a7 7 0 1 0 2.300-5.200M5 4v4h4"/>', bell: '<path d="M12 8v5M12 16.500v.1M12 3.500L2.800 19.500h18.400z"/>' };
+const IC = { play: '<path class="f" d="M8 5.500l11 6.500-11 6.500z"/>', pause: '<path d="M8 6v12M16 6v12" stroke-width="3.600"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', zoom: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', spark: '<path d="M12 3v6M12 15v6M3 12h6M15 12h6M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18"/>', star: '<path d="M12 3.500l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 17l-5.300 3 1.100-6L3.400 9.800l6-.8z"/>', tick: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', again: '<path d="M5 12a7 7 0 1 0 2.300-5.200M5 4v4h4"/>', bell: '<path d="M12 8v5M12 16.500v.1M12 3.500L2.800 19.500h18.400z"/>' };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const ib = (act, icon, label) => `<button class="ib" data-act="${act}" aria-label="${label}" title="${label}">${ic(icon)}</button>`;
 const live = r => new Date() >= new Date(D.releases[r].live + "T00:00");
@@ -16,19 +16,19 @@ const copy = async s => { try { await navigator.clipboard.writeText(s); } catch 
 // ---- sets of cards: tour, one product, one release, saved
 const NEW = ["S", "W", "U", "P"], rank = i => i.r ? NEW.indexOf(i.r) : 9, KIND = { "new": "New", changed: "Changed", gone: "Goes away" };
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const SETS = { tour: { name: "The quick tour", items: () => D.tour.map(i => byId[i]) }, saved: { name: "Saved", items: () => saved.map(i => byId[i]) } };
+const SETS = { top: { name: "Highlights", items: () => [D.top.lead, ...D.top.also, ...D.top.cards].map(i => byId[i]) }, tour: { name: "The quick tour", items: () => D.tour.map(i => byId[i]) }, saved: { name: "Saved", items: () => saved.map(i => byId[i]) } };
 D.products.forEach((p, n) => SETS[slug(p.name)] = { name: p.name, p: n, items: () => D.items.filter(i => i.p === n).sort((a, b) => rank(a) - rank(b)) });
 Object.entries(D.releases).forEach(([k, r]) => SETS[slug(r.name)] = { name: r.name, r: k, items: () => D.items.filter(i => i.r === k) });
 const secs = i => i.type === "swap" ? 6.5 : 6;
 
 // ---- routing: #/set/kind/card, #/check, #/find
 const go = (h, replace) => { h = "#/" + h; if (replace) { history.replaceState(null, "", h); route(); } else if (location.hash === h) route(); else location.hash = h; };
-let P = null, raf = 0;
+let P = null, raf = 0, base = "";   // base = the page that Close goes back to
 function route() {
   const [a, b, c] = location.hash.replace(/^#\/?/, "").split("/"); if ($("#zoom").open) $("#zoom").close();
   if (SETS[a]) return play(a, b, c);
-  stop(); P = null; root.classList.remove("in"); mark();
-  if (a === "check") check(); else if (a === "find") find(b === "saved"); else home();
+  stop(); P = null; root.classList.remove("in"); mark(); base = a === "find" || a === "highlights" ? location.hash.slice(2) : "";
+  if (a === "check") check(); else if (a === "find") find(b === "saved"); else if (a === "highlights") highlights(); else home();
 }
 const mark = n => { dock.classList.toggle("slim", location.hash.length > 2); [...dock.children].forEach((b, i) => b.setAttribute("aria-current", i === n)); };
 dock.innerHTML = D.products.map((p, i) => `<button data-go="${slug(p.name)}" aria-label="${esc(p.name)}">${orb(i)}<span>${esc(p.name.replace("Marketing Cloud", "MC").replace("Salesforce ", ""))}<small>${D.items.filter(x => x.p === i).length} updates</small></span></button>`).join("");
@@ -38,7 +38,7 @@ function home() {
   view.innerHTML = `<div class="home"><section class="intro"><img class="logo" src="assets/logo-white.png" alt="NBS Group"><p class="bbs"><b>BBS</b>Brown Bag Sessions</p>
   <h1 tabindex="-1">Salesforce <em>Releases</em></h1><p class="lede">The lazy version: press play and watch. Or pick a season, or a product.</p>
   <div class="cta"><button class="btn main play" data-go="tour"><i>${ic("play")}</i><span><b>Play the quick tour</b><small>${D.tour.length} cards, about ${Math.round(t / 10) * 10} seconds</small></span></button>
-  <div class="row2"><button class="btn" data-go="check">${ic("bell")}What stops for us?</button><button class="btn" data-go="find">${ic("find")}Find</button></div></div>
+  <div class="row2"><button class="btn" data-go="highlights">${ic("spark")}Highlights</button><button class="btn" data-go="check">${ic("bell")}What stops?</button><button class="btn" data-go="find" aria-label="Find">${ic("find")}Find</button></div></div>
   <p class="care">Made with care <i>♥</i> by <b>Nabil MITA</b></p></section>
   <section class="isles" aria-label="Releases"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${[["#2BB8E6", 18, .13, ""], ["#5FD8F0", 8, .28, ""], ["#fff", 3, .95, 'stroke-dasharray="1 11"']].map(([c, w, o, e]) => `<path d="M4 112C8 92 14 84 25 84S60 96 74 82S44 58 27 42S60 46 74 36S96 20 112 14" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}" stroke-linecap="round" vector-effect="non-scaling-stroke" ${e}/>`).join("")}</svg>
   ${Object.entries(D.releases).map(([k, r]) => `<button class="isle" data-go="${slug(r.name)}">${D.isles[k]}<span>${esc(r.name)}<small>${live(k) ? "live" : esc(r.soon || "coming")}</small></span></button>`).join("")}</section></div>`;
@@ -102,6 +102,16 @@ function ics() {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([s], { type: "text/calendar" })); a.download = "salesforce-dates.ics"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast(`${l.length} date${l.length > 1 ? "s" : ""} in the file`);
 }
 
+// ---- highlights: one screen, the lead story, one card per product, the dates
+function highlights() {
+  const T = D.top, it = i => byId[i], lead = it(T.lead);
+  view.innerHTML = `<div class="page hl"><header><h1 tabindex="-1">Highlights</h1>${ib("home", "close", "Close")}</header><div class="news">
+  <section class="lead"><button data-go="top/${lead.id}"><div class="pic">${pic(lead)}</div><div class="cap"><div class="tags">${tags(lead)}</div><h2>${lead.t}</h2><p>${lead.d}</p></div></button>
+  <div class="also">${T.also.map(it).map(x => `<button data-go="top/${x.id}"><b>${x.type === "lim" ? `${x.bt} → ${x.at}` : x.t}</b><small>${x.type === "lim" ? x.t : x.d}</small></button>`).join("")}</div></section>
+  ${T.cards.map(it).map(x => `<button class="story" data-go="top/${x.id}" style="--c:${D.products[x.p].c}"><div class="pic">${pic(x)}</div><div class="cap"><span>${esc(D.products[x.p].name)}${x.beta ? ", beta" : ""}</span><h3>${x.t}</h3><p>${x.d}</p></div></button>`).join("")}</div>
+  <button class="dates" data-go="check" aria-label="Dates not to miss. Open the checklist">${T.dates.map(([w, t]) => `<span><b>${fmt(day(w))}</b>${esc(t)}<small>${left({ when: w })}</small></span>`).join("")}</button></div>`;
+}
+
 // ---- find + saved
 const text = i => strip([i.t, i.d, i.before, i.after, i.when, D.products[i.p].name, i.r && D.releases[i.r].name, KIND[i.k]].filter(Boolean).join(" ")).toLowerCase();
 function find(mine) {
@@ -117,7 +127,7 @@ document.addEventListener("click", e => {
   if (b.dataset.go !== undefined) return go(b.dataset.go, P && b.closest(".kinds"));
   if (b.dataset.tick) { const i = +b.dataset.tick; ticked = ticked.includes(i) ? ticked.filter(x => x !== i) : [...ticked, i]; mem.set("ticked", ticked); b.setAttribute("aria-pressed", ticked.includes(i)); return out(); }
   const it = P && P.list[P.n];
-  ({ home: () => go(""), pause: () => pause(), prev: () => step(-1), next: () => step(1), copylist: () => copy(todo().map(t => `${t.label || fmt(day(t.when))}: ${t.t}. ${t.do}`).join("\n")), ics,
+  ({ home: () => go(P ? base : ""), pause: () => pause(), prev: () => step(-1), next: () => step(1), copylist: () => copy(todo().map(t => `${t.label || fmt(day(t.when))}: ${t.t}. ${t.do}`).join("\n")), ics,
     copysaved: () => copy(saved.map(i => byId[i]).map(i => `${D.products[i.p].name}: ${strip(i.type === "swap" ? `${i.before} -> ${i.after}` : i.t + (i.d ? ". " + i.d : ""))}`).join("\n")),
     star: () => { saved = saved.includes(it.id) ? saved.filter(x => x !== it.id) : [...saved, it.id]; mem.set("saved", saved); b.setAttribute("aria-pressed", saved.includes(it.id)); $("span", b).textContent = saved.includes(it.id) ? "Saved" : "Save"; },
     zoom: () => { const z = $("#zoom"); $("img", z).src = it.img; $("img", z).alt = strip(it.t); z.showModal(); }, unzoom: () => $("#zoom").close() })[b.dataset.act]?.();
@@ -130,7 +140,7 @@ addEventListener("pointerup", e => { if (!s0 || !P) return; const dx = e.clientX
   if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) return step(dx < 0 ? 1 : -1); if (long || Math.abs(dx) > 10 || Math.abs(dy) > 10) return;
   const c = $(".card")?.getBoundingClientRect(); if (c) step(e.clientX - c.left < c.width * .3 ? -1 : 1); });
 addEventListener("keydown", e => { if (e.metaKey || e.ctrlKey || e.altKey || $("#zoom").open) return; const typing = e.target.matches("input");
-  if (e.key === "Escape" && location.hash.length > 2) go(""); if (typing) return;
+  if (e.key === "Escape" && location.hash.length > 2) go(P ? base : ""); if (typing) return;
   if (e.key === "/") { e.preventDefault(); go("find"); } if (!P) return;
   if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); pause(); } });
 
